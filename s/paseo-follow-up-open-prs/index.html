@@ -1173,8 +1173,8 @@
 
       const layoutSeg = createSegTrack(
         [
-          { value: "flip", label: "Flip", icon: FLIP_ICON_SVG, tip: "Flip mode (f)", id: idPrefix ? `${idPrefix}-layout-flip` : "" },
-          { value: "sbs", label: "Side by side", icon: SBS_ICON_SVG, tip: "Side by side (Shift+F)", id: idPrefix ? `${idPrefix}-layout-sbs` : "" },
+          { value: "flip", label: "Flip", icon: FLIP_ICON_SVG, tip: "Flip / Side by side (f)", id: idPrefix ? `${idPrefix}-layout-flip` : "" },
+          { value: "sbs", label: "Side by side", icon: SBS_ICON_SVG, tip: "Flip / Side by side (f)", id: idPrefix ? `${idPrefix}-layout-sbs` : "" },
         ],
         { widthClass: "w-layout", ariaLabel: "Comparison layout", onChange: onLayout }
       );
@@ -1209,8 +1209,8 @@
 
       const frameSeg = createSegTrack(
         [
-          { value: "full", label: "Context blur", icon: CONTEXT_ICON_SVG, tip: "Context blur (Shift+C)", id: idPrefix ? `${idPrefix}-frame-full` : "" },
-          { value: "crop", label: "Close-up", icon: CROP_ICON_SVG, tip: "Close-up (c)", id: idPrefix ? `${idPrefix}-frame-crop` : "" },
+          { value: "full", label: "Context blur", icon: CONTEXT_ICON_SVG, tip: "Context blur / Close-up (c)", id: idPrefix ? `${idPrefix}-frame-full` : "" },
+          { value: "crop", label: "Close-up", icon: CROP_ICON_SVG, tip: "Context blur / Close-up (c)", id: idPrefix ? `${idPrefix}-frame-crop` : "" },
         ],
         { widthClass: "w-frame", ariaLabel: "Framing mode", onChange: onFraming }
       );
@@ -1319,8 +1319,8 @@
       metaEl.innerHTML =
         '<span class="meta-hint"><kbd class="kbd-key">Space</kbd> Before / After</span>' +
         '<span class="meta-hint"><kbd class="kbd-key">b</kbd><kbd class="kbd-key">n</kbd> Prev / Next</span>' +
-        '<span class="meta-hint"><kbd class="kbd-key">f</kbd><kbd class="kbd-key">F</kbd> Flip / Side by side</span>' +
-        '<span class="meta-hint"><kbd class="kbd-key">C</kbd><kbd class="kbd-key">c</kbd> Context / Close-up</span>' +
+        '<span class="meta-hint"><kbd class="kbd-key">f</kbd> Flip / Side by side</span>' +
+        '<span class="meta-hint"><kbd class="kbd-key">c</kbd> Context / Close-up</span>' +
         '<span class="meta-hint"><kbd class="kbd-key">⌘B</kbd> Pages sidebar</span>' +
         '<span class="meta-hint"><kbd class="kbd-key">Esc</kbd> Contents</span>';
     }
@@ -1918,24 +1918,19 @@
         }
         return;
       }
-      if (e.key === "f") {
+      if (e.key === "f" || e.key === "F") {
         e.preventDefault();
-        if (lbState.layout !== "flip") { lbState.layout = "flip"; renderLightbox(); }
+        lbState.layout = lbState.layout === "flip" ? "sbs" : "flip";
+        renderLightbox();
         return;
       }
-      if (e.key === "F") {
+      if (e.key === "c" || e.key === "C") {
         e.preventDefault();
-        if (lbState.layout !== "sbs") { lbState.layout = "sbs"; renderLightbox(); }
-        return;
-      }
-      if (e.key === "c") {
-        e.preventDefault();
-        if (lbState.framing !== "crop") { lbState.framing = "crop"; resetLightboxZoom(); renderLightbox(); }
-        return;
-      }
-      if (e.key === "C") {
-        e.preventDefault();
-        if (itemHasContext(lbState.item) && lbState.framing !== "full") { lbState.framing = "full"; resetLightboxZoom(); renderLightbox(); }
+        if (itemHasContext(lbState.item)) {
+          lbState.framing = lbState.framing === "full" ? "crop" : "full";
+          resetLightboxZoom();
+          renderLightbox();
+        }
         return;
       }
       if (e.key === " ") {
