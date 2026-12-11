@@ -1,0 +1,1961 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Paseo Follow-up: Open draft PRs</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #09090b;
+      --surface: #121215;
+      --surface-2: #18181b;
+      --surface-hover: #1f1f24;
+      --border: #27272a;
+      --border-strong: #3f3f46;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --dim: #71717a;
+      --accent: #60a5fa;
+      --accent-bg: rgba(96, 165, 250, 0.14);
+      --accent-ring: rgba(96, 165, 250, 0.38);
+      --ctx-blur: 1.2px;
+      --ctx-dim: 0.08;
+    }
+    :root[data-blur="off"] { --ctx-blur: 0px; --ctx-dim: 0; }
+    :root[data-blur="low"] { --ctx-blur: 1.2px; --ctx-dim: 0.08; }
+    :root[data-blur="med"] { --ctx-blur: 2.6px; --ctx-dim: 0.18; }
+    :root[data-border="off"] .ctx-ring { display: none; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    body.viewer-open { overflow: hidden; }
+
+    /* Instant hover/focus hotkey info popup */
+    :where([data-tip]) { position: relative; }
+    [data-tip]::after {
+      content: attr(data-tip);
+      position: absolute;
+      left: 50%;
+      top: calc(100% + 7px);
+      transform: translateX(-50%) translateY(-2px);
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: #18181b;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.3;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 200;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+      transition: opacity 110ms ease, transform 110ms ease;
+    }
+    [data-tip]:hover:not(:disabled)::after,
+    [data-tip]:focus-visible:not(:disabled)::after {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    [data-tip-align="left"]::after {
+      left: 0;
+      transform: translateY(-2px);
+    }
+    [data-tip-align="left"]:hover:not(:disabled)::after,
+    [data-tip-align="left"]:focus-visible:not(:disabled)::after {
+      transform: translateY(0);
+    }
+    [data-tip-align="right"]::after {
+      left: auto;
+      right: 0;
+      transform: translateY(-2px);
+    }
+    [data-tip-align="right"]:hover:not(:disabled)::after,
+    [data-tip-align="right"]:focus-visible:not(:disabled)::after {
+      transform: translateY(0);
+    }
+
+    /* Landing screen: Table of Contents + How to use */
+    .wrap {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 44px 28px 72px;
+    }
+    header {
+      margin-bottom: 24px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .header-branch {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      color: var(--dim);
+      margin: 0 0 6px;
+      letter-spacing: 0.01em;
+    }
+    .header-branch[hidden] { display: none; }
+    h1 {
+      font-size: 26px;
+      font-weight: 650;
+      margin: 0 0 8px;
+      letter-spacing: -0.015em;
+    }
+    .lead {
+      color: var(--muted);
+      margin: 0 0 14px;
+      max-width: 78ch;
+      font-size: 15px;
+    }
+    .lead[hidden] { display: none; }
+    .meta-note {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+      font-size: 12px;
+      color: var(--dim);
+      margin: 0;
+    }
+    .meta-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .kbd-key {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: var(--muted);
+      background: #141418;
+      border: 1px solid #33333a;
+      border-bottom: 2px solid #232329;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      border-radius: 4px;
+      padding: 2px 6px 1px;
+      line-height: 1.25;
+    }
+
+    /* Table of contents section + Start button */
+    .picker-section { margin: 0; }
+    .picker-bar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .start-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--accent-bg);
+      border: 1px solid var(--accent-ring);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+    }
+    .start-btn:hover {
+      background: rgba(96, 165, 250, 0.22);
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+    .start-btn svg {
+      width: 14px;
+      height: 14px;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    .picker-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 14px;
+    }
+    .picker-card {
+      appearance: none;
+      text-align: left;
+      font: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      color: inherit;
+      cursor: pointer;
+      transition: border-color 120ms, background-color 120ms, transform 120ms;
+    }
+    .picker-card:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+    .picker-card:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .picker-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+    .picker-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    .picker-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.35;
+    }
+    .picker-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 1px 7px;
+      border-radius: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 75%;
+    }
+    .picker-blurb {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 0;
+      line-height: 1.5;
+    }
+    .picker-changes {
+      margin: 2px 0 0;
+      padding-left: 16px;
+      color: var(--dim);
+      font-size: 12px;
+      line-height: 1.45;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .picker-sublinks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .picker-sublink {
+      appearance: none;
+      font: inherit;
+      font-size: 11.5px;
+      color: var(--accent);
+      background: var(--accent-bg);
+      border: 1px solid rgba(96, 165, 250, 0.22);
+      border-radius: 999px;
+      padding: 2px 9px;
+      cursor: pointer;
+    }
+    .picker-sublink:hover { border-color: var(--accent); }
+    .picker-footer {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+    }
+    .picker-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--accent);
+      text-decoration: none;
+      max-width: 100%;
+    }
+    .picker-link span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .picker-link:hover { text-decoration: underline; }
+    .picker-link svg {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+      opacity: 0.85;
+    }
+
+    /* Overlay PDF-style page picker sidebar (inside fullscreen viewer) */
+    .rail-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 115;
+      background: rgba(0, 0, 0, 0.42);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease;
+    }
+    body.rail-open .rail-backdrop {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .gutter-rail {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 296px;
+      z-index: 120;
+      padding: 14px 14px 16px;
+      background: rgba(14, 14, 17, 0.97);
+      backdrop-filter: blur(14px);
+      border-right: 1px solid var(--border-strong);
+      box-shadow: 12px 0 36px rgba(0, 0, 0, 0.6);
+      transform: translateX(-100%);
+      transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    body.rail-open .gutter-rail {
+      transform: translateX(0);
+    }
+    .rail-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 2px 10px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .rail-pos {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .rail-head-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .rail-top, .rail-close {
+      appearance: none;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      line-height: 1.3;
+    }
+    .rail-top:hover, .rail-close:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+    .rail-pages {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-right: 2px;
+    }
+    .rail-page {
+      appearance: none;
+      text-align: left;
+      font: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      color: inherit;
+      cursor: pointer;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+    .rail-page:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+    .rail-page.is-active {
+      background: var(--accent-bg);
+      border-color: var(--accent-ring);
+      box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.16);
+    }
+    .rail-thumb {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #0c0c0e;
+      border: 1px solid var(--border);
+    }
+    .rail-thumb img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+    }
+    .rail-page-num {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 650;
+      color: var(--text);
+      background: rgba(9, 9, 11, 0.86);
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      padding: 1px 6px;
+      line-height: 1.35;
+    }
+    .rail-page.is-active .rail-page-num {
+      color: var(--accent);
+      border-color: var(--accent-ring);
+    }
+    .rail-page-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 0 2px;
+    }
+    .rail-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.3;
+    }
+    .rail-desc {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.35;
+      margin: 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Uniform mode + dependent sub-control compound groups */
+    .mode-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .mode-group[hidden] { display: none; }
+    .mode-group.is-invisible {
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .mode-divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border-strong);
+      flex-shrink: 0;
+    }
+    .sub-ctrl {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 150ms ease;
+    }
+    .sub-ctrl.is-disabled {
+      opacity: 0.32;
+      pointer-events: none;
+    }
+    .sub-ctrl-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--dim);
+      padding-left: 3px;
+      user-select: none;
+    }
+
+    /* Pure-CSS sliding segmented tab toggle */
+    .seg-track {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      padding: 2px;
+      border-radius: 7px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .seg-track.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .seg-slider {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      left: 2px;
+      width: calc((100% - 4px) / 2);
+      border-radius: 5px;
+      background: var(--accent-bg);
+      border: 1px solid var(--accent-ring);
+      pointer-events: none;
+      transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .seg-track.is-3 .seg-slider { width: calc((100% - 4px) / 3); }
+    .seg-track[data-idx="0"] .seg-slider { transform: translateX(0%); }
+    .seg-track[data-idx="1"] .seg-slider { transform: translateX(100%); }
+    .seg-track[data-idx="2"] .seg-slider { transform: translateX(200%); }
+    .seg-btn {
+      position: relative;
+      z-index: 1;
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      text-align: center;
+      user-select: none;
+      line-height: 1.25;
+      transition: color 140ms ease;
+    }
+    .seg-btn svg {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+      opacity: 0.85;
+    }
+    .seg-btn:hover { color: var(--text); }
+    .seg-btn[aria-pressed="true"] { color: var(--text); }
+    .seg-btn:disabled { cursor: default; }
+    .seg-track.w-layout { width: 196px; }
+    .seg-track.w-side { width: 122px; }
+    .seg-track.w-frame { width: 204px; }
+    .seg-track.w-blur { width: 120px; }
+    .seg-track.w-blur .seg-btn { padding: 4px 6px; font-size: 11.5px; }
+    .border-toggle-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 4px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+      line-height: 1.25;
+      transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+    }
+    .border-toggle-btn:hover:not(:disabled) {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+    .border-toggle-btn[aria-pressed="true"] {
+      color: var(--text);
+      background: var(--accent-bg);
+      border-color: var(--accent-ring);
+    }
+    .border-toggle-btn:disabled { cursor: default; }
+    .border-toggle-swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      border: 1.6px solid currentColor;
+      opacity: 0.75;
+      flex-shrink: 0;
+    }
+    .border-toggle-btn[aria-pressed="true"] .border-toggle-swatch {
+      border-color: var(--accent);
+      opacity: 1;
+    }
+    .seg-unseen-dot {
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      width: 5px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--accent);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 160ms ease;
+    }
+    .seg-btn.is-unseen .seg-unseen-dot { opacity: 1; }
+
+    /* Spotlight overlay */
+    .ctx-body {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      top: var(--hdr-top, 0%);
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .ctx-body[hidden] { display: none; }
+    .ctx-veil {
+      position: absolute;
+      background: rgba(0, 0, 0, var(--ctx-dim));
+      -webkit-backdrop-filter: blur(var(--ctx-blur));
+      backdrop-filter: blur(var(--ctx-blur));
+    }
+    .ctx-veil.ctx-top { left: 0; right: 0; top: 0; height: var(--st); }
+    .ctx-veil.ctx-bottom { left: 0; right: 0; top: var(--sb); bottom: 0; }
+    .ctx-veil.ctx-left { left: 0; width: var(--sl); top: var(--st); height: calc(var(--sb) - var(--st)); }
+    .ctx-veil.ctx-right { left: var(--sr); right: 0; top: var(--st); height: calc(var(--sb) - var(--st)); }
+    .ctx-ring {
+      position: absolute;
+      left: var(--sl);
+      top: var(--st);
+      width: calc(var(--sr) - var(--sl));
+      height: calc(var(--sb) - var(--st));
+      box-shadow: 0 0 0 1px var(--accent), 0 0 0 2.5px rgba(96, 165, 250, 0.14);
+    }
+
+    /* Fullscreen comparison viewer */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 9, 11, 0.98);
+      display: none;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      padding: 12px 18px 14px;
+      z-index: 100;
+      gap: 10px;
+    }
+    .lightbox.open { display: flex; }
+
+    .edge-nav-btn {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 105;
+      appearance: none;
+      width: 42px;
+      height: 64px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: rgba(24, 24, 27, 0.9);
+      backdrop-filter: blur(8px);
+      color: var(--text);
+      font-size: 26px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+      transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+    }
+    .edge-nav-btn:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--accent-ring);
+      color: #fff;
+    }
+    .edge-nav-btn:disabled {
+      opacity: 0.24;
+      cursor: default;
+      pointer-events: none;
+    }
+    .edge-nav-btn[hidden] { display: none; }
+    .edge-nav-btn.is-prev { left: 16px; }
+    .edge-nav-btn.is-next { right: 16px; }
+
+    .lightbox-bar {
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .lightbox-left {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .sidebar-toggle-btn {
+      flex-shrink: 0;
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      user-select: none;
+      transition: color 120ms, background-color 120ms, border-color 120ms;
+    }
+    .sidebar-toggle-btn:hover {
+      color: var(--text);
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+    body.rail-open .sidebar-toggle-btn {
+      color: var(--text);
+      border-color: var(--accent-ring);
+      background: var(--accent-bg);
+    }
+    .sidebar-toggle-btn svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+    #lb-caption {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-right: 4px;
+    }
+    .lb-title {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .lb-ext-link {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      color: var(--muted);
+      text-decoration: none;
+      transition: color 120ms ease, background-color 120ms ease;
+    }
+    .lb-ext-link:hover {
+      color: var(--accent);
+      background: var(--surface-2);
+    }
+    .lb-ext-link[hidden] { display: none; }
+    .lb-ext-link svg {
+      width: 14px;
+      height: 14px;
+    }
+    .lb-pos {
+      flex-shrink: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 3px 11px;
+      min-width: 74px;
+      text-align: center;
+      white-space: nowrap;
+      margin-left: 4px;
+    }
+    .lb-pos[hidden] { display: none; }
+    .lightbox-center {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      justify-self: center;
+    }
+    .lightbox-right {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      justify-self: end;
+    }
+    .close-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
+    }
+    .close-btn:hover {
+      color: var(--text);
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+    .close-btn svg {
+      width: 15px;
+      height: 15px;
+    }
+    .lb-stage {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      padding: 0 48px;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .lb-stage.sbs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      align-items: stretch;
+      justify-items: stretch;
+    }
+    .lb-stage .frame-box {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      overflow: hidden;
+      touch-action: none;
+    }
+    .lb-stage .frame-box[hidden] { display: none; }
+    .lb-stage .frame-inner {
+      position: relative;
+      display: inline-block;
+      width: auto;
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      overflow: hidden;
+      background: #0c0c0e;
+      transform-origin: 50% 50%;
+      will-change: transform;
+    }
+    .lb-stage .frame-inner > img {
+      display: block;
+      max-width: 100%;
+      max-height: calc(100vh - 78px);
+      width: auto;
+      height: auto;
+      margin: 0 auto;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .lb-stage.sbs .frame-inner > img {
+      max-width: calc((100vw - 142px) / 2);
+    }
+    .lb-stage.is-zoomed .frame-inner > img { cursor: grab; }
+    .lb-stage.is-dragging .frame-inner > img { cursor: grabbing; }
+
+    /* Lightbox zoom pill */
+    .zoom-ctrl {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px 3px;
+      flex-shrink: 0;
+    }
+    .zoom-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+      line-height: 1.25;
+      min-width: 26px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      transition: background-color 120ms, color 120ms, border-color 120ms;
+    }
+    .zoom-btn:hover:not(:disabled) {
+      color: var(--text);
+      background: var(--surface-hover);
+    }
+    .zoom-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+    .zoom-readout {
+      min-width: 48px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      color: var(--text);
+    }
+
+    @media (max-width: 1120px) {
+      .lightbox-bar { grid-template-columns: 1fr auto; }
+      #lb-caption { justify-content: flex-start; padding-right: 0; }
+      .lightbox-center {
+        grid-column: 1 / -1;
+        order: 3;
+        flex-wrap: wrap;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .wrap { padding: 28px 14px 56px; }
+      .picker-grid { grid-template-columns: 1fr; }
+      .lb-stage.sbs { grid-template-columns: 1fr; }
+      .lightbox { padding: 12px; }
+      .lb-stage { padding: 0 36px; }
+      .edge-nav-btn { width: 34px; height: 48px; font-size: 20px; }
+      .edge-nav-btn.is-prev { left: 8px; }
+      .edge-nav-btn.is-next { right: 8px; }
+    }
+  </style>
+</head>
+<body id="top">
+  <div class="wrap">
+    <header>
+      <div class="header-branch" id="page-branch" hidden></div>
+      <h1 id="page-title"></h1>
+      <p class="lead" id="page-lead" hidden></p>
+      <p class="meta-note" id="page-meta"></p>
+    </header>
+
+    <section class="picker-section" id="picker-section" aria-label="Comparisons">
+      <div class="picker-bar">
+        <button class="start-btn" id="btn-start" type="button">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.5 3.2v9.6L12.5 8 4.5 3.2z"/></svg>
+          <span>Start comparing</span>
+        </button>
+      </div>
+      <div class="picker-grid" id="picker-grid"></div>
+    </section>
+  </div>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Comparison viewer">
+    <button class="edge-nav-btn is-prev" id="lb-prev" type="button" aria-label="Previous comparison" data-tip="Previous (b / ←)" data-tip-align="left" hidden>&#8249;</button>
+    <button class="edge-nav-btn is-next" id="lb-next" type="button" aria-label="Next comparison" data-tip="Next (n / →)" data-tip-align="right" hidden>&#8250;</button>
+    <div class="lightbox-bar">
+      <div class="lightbox-left">
+        <button class="sidebar-toggle-btn" id="btn-rail" type="button" aria-label="Toggle pages sidebar" aria-pressed="false" data-tip="Toggle pages (⌘B)" data-tip-align="left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+          <span>Pages</span>
+        </button>
+        <div id="lb-caption">
+          <span class="lb-title" id="lb-title"></span>
+          <a class="lb-ext-link" id="lb-link" target="_blank" rel="noopener noreferrer" aria-label="Open external link" hidden>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5H3.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3"/><path d="M9.5 2.5h4v4"/><path d="M13.5 2.5L7.5 8.5"/></svg>
+          </a>
+          <span class="lb-pos" id="lb-pos"></span>
+        </div>
+      </div>
+      <div class="lightbox-center" id="lb-center">
+        <div class="zoom-ctrl" id="lb-zoom-ctrl" role="group" aria-label="Zoom">
+          <button class="zoom-btn" id="lb-zoom-out" type="button" data-tip="Zoom out (-)">&minus;</button>
+          <button class="zoom-btn zoom-readout" id="lb-zoom-reset" type="button" data-tip="Reset zoom (0)">100%</button>
+          <button class="zoom-btn" id="lb-zoom-in" type="button" data-tip="Zoom in (+)">+</button>
+        </div>
+      </div>
+      <div class="lightbox-right" id="lb-right">
+        <button class="close-btn" id="lb-close" type="button" aria-label="Close viewer" data-tip="Close (Esc)" data-tip-align="right">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="lb-stage flip" id="lb-stage"></div>
+  </div>
+
+  <div class="rail-backdrop" id="rail-backdrop" aria-hidden="true"></div>
+  <aside class="gutter-rail" id="gutter-rail" aria-label="Comparison pages">
+    <div class="rail-head">
+      <span class="rail-pos" id="rail-pos">1 / 1</span>
+      <div class="rail-head-actions">
+        <button class="rail-top" id="rail-contents" type="button" data-tip="Back to contents (Esc)">Contents</button>
+        <button class="rail-close" id="rail-close" type="button" aria-label="Hide sidebar" data-tip="Hide pages (⌘B)" data-tip-align="right">&times;</button>
+      </div>
+    </div>
+    <div class="rail-pages" id="rail-pages"></div>
+  </aside>
+
+  <script>
+    const DATA = {"title": "Paseo Follow-up: Open draft PRs", "lead": "Before and after previews against upstream main.", "branch": "", "meta": "", "picker": [{"num": "01", "title": "Focused desktop Home and Assistant switch", "badge": "PR #726", "blurb": "Desktop Home focuses on Needs you and Updates beside the sidebar, with Assistant in a header switch.", "url": "https://github.com/tomgrin10/paseo-follow-up/pull/726", "urlLabel": "PR #726", "views": [{"id": "pr-726-home-focused-inbox", "label": "Focused desktop Home and Assistant switch"}]}, {"num": "02", "title": "Home status strip cleanup and snooze wording", "badge": "PR #727", "blurb": "Home hides zero-count buckets, makes archive counts clickable, mutes plain finishes, and labels snoozes with Until.", "url": "https://github.com/tomgrin10/paseo-follow-up/pull/727", "urlLabel": "PR #727", "views": [{"id": "pr-727-home-status-strip-cleanup", "label": "Home status strip cleanup and snooze wording"}]}], "items": [{"id": "pr-726-home-focused-inbox", "title": "Focused desktop Home and Assistant switch", "desc": "Desktop Home focuses on Needs you and Updates beside the sidebar, with Assistant in a header switch.", "changes": ["Focus desktop Home on Needs you and Updates with an All toggle", "Move Assistant into a Detail and Assistant switch in the header", "Keep full results whenever a search or explicit filter is active"], "pill": "PR #726", "url": "https://github.com/tomgrin10/paseo-follow-up/pull/726", "urlLabel": "PR #726", "sub": "PR #726", "hasContext": true, "spotlight": {"before": {"hdrTop": 2.8078, "l": 22.0486, "t": 4.1667, "r": 67.5347, "b": 99.7222}, "after": {"hdrTop": 2.8078, "l": 22.0486, "t": 4.1667, "r": 67.5347, "b": 99.7222}}}, {"id": "pr-727-home-status-strip-cleanup", "title": "Home status strip cleanup and snooze wording", "desc": "Home hides zero-count buckets, makes archive counts clickable, mutes plain finishes, and labels snoozes with Until.", "changes": ["Hide zero-count buckets in the desktop status strip", "Make the ready-to-archive count clickable to filter workspaces", "Drop filler text on plain finishes and prefix clock snoozes with Until"], "pill": "PR #727", "url": "https://github.com/tomgrin10/paseo-follow-up/pull/727", "urlLabel": "PR #727", "sub": "PR #727", "hasContext": true, "spotlight": {"before": {"hdrTop": 2.8078, "l": 22.0486, "t": 13.3333, "r": 67.5347, "b": 94.4444}, "after": {"hdrTop": 2.8078, "l": 22.0486, "t": 13.3333, "r": 67.5347, "b": 94.4444}}}]};
+    const ITEMS = DATA.items || [];
+    const PICKER = DATA.picker || [];
+    const itemIdxById = new Map(ITEMS.map((item, i) => [item.id, i]));
+
+    const imgUrl = (id, framing, side) => `img/${id}-${framing}-${side}.png`;
+
+    const BLUR_LEVELS = [
+      { value: "off", label: "Off" },
+      { value: "low", label: "Low" },
+      { value: "med", label: "Med" },
+    ];
+    const FLIP_ICON_SVG =
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="2" y="2.5" width="8.5" height="8.5" rx="1.5"/>' +
+      '<path d="M5.5 13.5h7a1.5 1.5 0 0 0 1.5-1.5V5.5"/></svg>';
+    const SBS_ICON_SVG =
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="1.75" y="3" width="5.25" height="10" rx="1.2"/>' +
+      '<rect x="9" y="3" width="5.25" height="10" rx="1.2"/></svg>';
+    const CROP_ICON_SVG =
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/></svg>';
+    const CONTEXT_ICON_SVG =
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="1.75" y="2.5" width="12.5" height="11" rx="1.5" stroke-dasharray="2 2"/>' +
+      '<rect x="4.75" y="5.25" width="6.5" height="5.5" rx="0.8"/></svg>';
+    const blurTracks = [];
+    const borderButtons = [];
+    let blurLevel = "low";
+    let borderOn = true;
+
+    function createSegTrack(options, opts = {}) {
+      const track = document.createElement("div");
+      const sizeClass = options.length === 3 ? " is-3" : "";
+      track.className = `seg-track${sizeClass}${opts.widthClass ? ` ${opts.widthClass}` : ""}`;
+      track.setAttribute("role", "group");
+      if (opts.ariaLabel) track.setAttribute("aria-label", opts.ariaLabel);
+      track.dataset.idx = "0";
+      let currentIdx = 0;
+
+      const slider = document.createElement("span");
+      slider.className = "seg-slider";
+      slider.setAttribute("aria-hidden", "true");
+      track.appendChild(slider);
+
+      const isTwoState = options.length === 2;
+      const buttons = options.map((opt, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "seg-btn";
+        btn.dataset.val = opt.value;
+        if (opt.tip) btn.dataset.tip = opt.tip;
+        if (opt.icon) {
+          btn.innerHTML = `${opt.icon}<span>${opt.label}</span>`;
+        } else {
+          btn.textContent = opt.label;
+        }
+        if (opt.id) btn.id = opt.id;
+        if (opt.dot) {
+          const dot = document.createElement("span");
+          dot.className = "seg-unseen-dot";
+          dot.setAttribute("aria-hidden", "true");
+          btn.appendChild(dot);
+        }
+        btn.setAttribute("aria-pressed", idx === 0 ? "true" : "false");
+        btn.addEventListener("click", () => {
+          if (!opts.onChange) return;
+          if (isTwoState) {
+            opts.onChange(options[currentIdx === 0 ? 1 : 0].value);
+          } else {
+            opts.onChange(opt.value);
+          }
+        });
+        track.appendChild(btn);
+        return btn;
+      });
+
+      const setValue = val => {
+        currentIdx = Math.max(0, options.findIndex(o => o.value === val));
+        track.dataset.idx = String(currentIdx);
+        buttons.forEach((b, i) => b.setAttribute("aria-pressed", i === currentIdx ? "true" : "false"));
+      };
+
+      const setDisabled = disabled => {
+        buttons.forEach(b => { b.disabled = disabled; });
+      };
+
+      return { el: track, buttons, setValue, setDisabled };
+    }
+
+    function setSubCtrlDisabled(subCtrl, disabled) {
+      subCtrl.classList.toggle("is-disabled", disabled);
+      for (const btn of subCtrl.querySelectorAll("button")) {
+        btn.disabled = disabled;
+      }
+    }
+
+    function setBlurLevel(level) {
+      blurLevel = BLUR_LEVELS.some(b => b.value === level) ? level : "low";
+      document.documentElement.dataset.blur = blurLevel;
+      for (const track of blurTracks) {
+        track.setValue(blurLevel);
+      }
+      try { localStorage.setItem("share-image-diff:blur-level", blurLevel); } catch {}
+    }
+
+    function setBorderOn(on) {
+      borderOn = Boolean(on);
+      document.documentElement.dataset.border = borderOn ? "on" : "off";
+      for (const btn of borderButtons) {
+        btn.setAttribute("aria-pressed", String(borderOn));
+      }
+      try { localStorage.setItem("share-image-diff:border", borderOn ? "1" : "0"); } catch {}
+    }
+
+    function createLayoutGroup({ onLayout, onSide, idPrefix = "" }) {
+      const group = document.createElement("div");
+      group.className = "mode-group";
+      if (idPrefix) group.id = `${idPrefix}-layout-group`;
+
+      const layoutSeg = createSegTrack(
+        [
+          { value: "flip", label: "Flip", icon: FLIP_ICON_SVG, tip: "Flip mode (f)", id: idPrefix ? `${idPrefix}-layout-flip` : "" },
+          { value: "sbs", label: "Side by side", icon: SBS_ICON_SVG, tip: "Side by side (Shift+F)", id: idPrefix ? `${idPrefix}-layout-sbs` : "" },
+        ],
+        { widthClass: "w-layout", ariaLabel: "Comparison layout", onChange: onLayout }
+      );
+
+      const divider = document.createElement("span");
+      divider.className = "mode-divider";
+      divider.setAttribute("aria-hidden", "true");
+
+      const sub = document.createElement("div");
+      sub.className = "sub-ctrl";
+      if (idPrefix) sub.id = `${idPrefix}-side-sub`;
+
+      const sideSeg = createSegTrack(
+        [
+          { value: "before", label: "Before", dot: true, tip: "Before / After (Space)", id: idPrefix ? `${idPrefix}-side-before` : "" },
+          { value: "after", label: "After", dot: true, tip: "Before / After (Space)", id: idPrefix ? `${idPrefix}-side-after` : "" },
+        ],
+        { widthClass: "w-side", ariaLabel: "Comparison side", onChange: onSide }
+      );
+      sub.appendChild(sideSeg.el);
+
+      group.appendChild(layoutSeg.el);
+      group.appendChild(divider);
+      group.appendChild(sub);
+      return { el: group, layoutSeg, sideSeg, sub };
+    }
+
+    function createFramingGroup({ onFraming, idPrefix = "" }) {
+      const group = document.createElement("div");
+      group.className = "mode-group";
+      if (idPrefix) group.id = `${idPrefix}-frame-group`;
+
+      const frameSeg = createSegTrack(
+        [
+          { value: "full", label: "Context blur", icon: CONTEXT_ICON_SVG, tip: "Context blur (Shift+C)", id: idPrefix ? `${idPrefix}-frame-full` : "" },
+          { value: "crop", label: "Close-up", icon: CROP_ICON_SVG, tip: "Close-up (c)", id: idPrefix ? `${idPrefix}-frame-crop` : "" },
+        ],
+        { widthClass: "w-frame", ariaLabel: "Framing mode", onChange: onFraming }
+      );
+
+      const divider = document.createElement("span");
+      divider.className = "mode-divider";
+      divider.setAttribute("aria-hidden", "true");
+
+      const sub = document.createElement("div");
+      sub.className = "sub-ctrl";
+      if (idPrefix) sub.id = `${idPrefix}-blur-sub`;
+
+      const lbl = document.createElement("span");
+      lbl.className = "sub-ctrl-label";
+      lbl.textContent = "Blur";
+      sub.appendChild(lbl);
+
+      const blurSeg = createSegTrack(
+        BLUR_LEVELS,
+        { widthClass: "w-blur", ariaLabel: "Context blur strength", onChange: val => setBlurLevel(val) }
+      );
+      blurSeg.setValue(blurLevel);
+      blurTracks.push(blurSeg);
+      sub.appendChild(blurSeg.el);
+
+      const borderBtn = document.createElement("button");
+      borderBtn.type = "button";
+      borderBtn.className = "border-toggle-btn";
+      borderBtn.dataset.tip = "Toggle spotlight focus border";
+      borderBtn.setAttribute("aria-pressed", String(borderOn));
+      borderBtn.innerHTML = '<span class="border-toggle-swatch" aria-hidden="true"></span><span>Border</span>';
+      borderBtn.addEventListener("click", () => setBorderOn(!borderOn));
+      borderButtons.push(borderBtn);
+      sub.appendChild(borderBtn);
+
+      group.appendChild(frameSeg.el);
+      group.appendChild(divider);
+      group.appendChild(sub);
+      return { el: group, frameSeg, blurSeg, borderBtn, sub };
+    }
+
+    try {
+      setBlurLevel(localStorage.getItem("share-image-diff:blur-level") || "low");
+      const savedBorder = localStorage.getItem("share-image-diff:border");
+      setBorderOn(savedBorder === null ? true : savedBorder === "1");
+    } catch {
+      setBlurLevel("low");
+      setBorderOn(true);
+    }
+
+    function createFrameBox() {
+      const box = document.createElement("div");
+      box.className = "frame-box";
+      const inner = document.createElement("div");
+      inner.className = "frame-inner";
+      const img = document.createElement("img");
+      const ctxBody = document.createElement("div");
+      ctxBody.className = "ctx-body";
+      ctxBody.hidden = true;
+      for (const side of ["top", "bottom", "left", "right"]) {
+        const veil = document.createElement("div");
+        veil.className = `ctx-veil ctx-${side}`;
+        ctxBody.appendChild(veil);
+      }
+      const ring = document.createElement("div");
+      ring.className = "ctx-ring";
+      ctxBody.appendChild(ring);
+      inner.appendChild(img);
+      inner.appendChild(ctxBody);
+      box.appendChild(inner);
+      return { box, inner, img, ctxBody };
+    }
+
+    function applySpotlight(ctxBody, spot, show) {
+      if (!show || !spot) {
+        ctxBody.hidden = true;
+        return;
+      }
+      ctxBody.style.setProperty("--hdr-top", `${spot.hdrTop}%`);
+      ctxBody.style.setProperty("--sl", `${spot.l}%`);
+      ctxBody.style.setProperty("--st", `${spot.t}%`);
+      ctxBody.style.setProperty("--sr", `${spot.r}%`);
+      ctxBody.style.setProperty("--sb", `${spot.b}%`);
+      ctxBody.hidden = false;
+    }
+
+    // Populate landing header + How to use strip
+    document.getElementById("page-title").textContent = DATA.title || "Visual Diff Gallery";
+    const branchEl = document.getElementById("page-branch");
+    if (DATA.branch) {
+      branchEl.textContent = DATA.branch;
+      branchEl.hidden = false;
+    }
+    const leadEl = document.getElementById("page-lead");
+    if (DATA.lead) {
+      leadEl.textContent = DATA.lead;
+      leadEl.hidden = false;
+    }
+    const metaEl = document.getElementById("page-meta");
+    if (DATA.meta) {
+      metaEl.textContent = DATA.meta;
+    } else {
+      metaEl.innerHTML =
+        '<span class="meta-hint"><kbd class="kbd-key">Space</kbd> Before / After</span>' +
+        '<span class="meta-hint"><kbd class="kbd-key">b</kbd><kbd class="kbd-key">n</kbd> Prev / Next</span>' +
+        '<span class="meta-hint"><kbd class="kbd-key">f</kbd><kbd class="kbd-key">F</kbd> Flip / Side by side</span>' +
+        '<span class="meta-hint"><kbd class="kbd-key">C</kbd><kbd class="kbd-key">c</kbd> Context / Close-up</span>' +
+        '<span class="meta-hint"><kbd class="kbd-key">⌘B</kbd> Pages sidebar</span>' +
+        '<span class="meta-hint"><kbd class="kbd-key">Esc</kbd> Contents</span>';
+    }
+
+    // Fullscreen viewer state & elements
+    const lightbox = document.getElementById("lightbox");
+    const lbStage = document.getElementById("lb-stage");
+    const lbCaption = document.getElementById("lb-caption");
+    const lbTitle = document.getElementById("lb-title");
+    const lbLink = document.getElementById("lb-link");
+    const lbPos = document.getElementById("lb-pos");
+    const lbCenter = document.getElementById("lb-center");
+    const lbZoomCtrl = document.getElementById("lb-zoom-ctrl");
+    const lbCloseBtn = document.getElementById("lb-close");
+    const lbPrevBtn = document.getElementById("lb-prev");
+    const lbNextBtn = document.getElementById("lb-next");
+    const lbZoomOut = document.getElementById("lb-zoom-out");
+    const lbZoomReset = document.getElementById("lb-zoom-reset");
+    const lbZoomIn = document.getElementById("lb-zoom-in");
+
+    const EXT_LINK_SVG =
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M6.5 3.5H3.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3"/>' +
+      '<path d="M9.5 2.5h4v4"/><path d="M13.5 2.5L7.5 8.5"/></svg>';
+
+    const lbLayoutGroup = createLayoutGroup({
+      idPrefix: "lb",
+      onLayout: val => {
+        if (!lbState || lbState.layout === val) return;
+        lbState.layout = val;
+        renderLightbox();
+      },
+      onSide: val => {
+        if (!lbState || lbState.layout !== "flip" || lbState.side === val) return;
+        lbState.side = val;
+        renderLightbox();
+      },
+    });
+    const lbFramingGroup = createFramingGroup({
+      idPrefix: "lb",
+      onFraming: val => {
+        if (!lbState || !itemHasContext(lbState.item) || lbState.framing === val) return;
+        lbState.framing = val;
+        resetLightboxZoom();
+        renderLightbox();
+      },
+    });
+    lbCenter.insertBefore(lbLayoutGroup.el, lbZoomCtrl);
+    lbCenter.insertBefore(lbFramingGroup.el, lbZoomCtrl);
+
+    const lbBefore = createFrameBox();
+    const lbAfter = createFrameBox();
+    lbBefore.img.id = "lb-img-before";
+    lbAfter.img.id = "lb-img-after";
+    lbStage.appendChild(lbBefore.box);
+    lbStage.appendChild(lbAfter.box);
+    let lbState = null;
+
+    // PDF-style overlay sidebar (available in fullscreen mode)
+    const railPages = document.getElementById("rail-pages");
+    const railPos = document.getElementById("rail-pos");
+    const btnRail = document.getElementById("btn-rail");
+    const railBackdrop = document.getElementById("rail-backdrop");
+    const railClose = document.getElementById("rail-close");
+    const railContents = document.getElementById("rail-contents");
+    let railOpen = false;
+
+    const setRailOpen = open => {
+      railOpen = Boolean(open) && Boolean(lbState);
+      document.body.classList.toggle("rail-open", railOpen);
+      btnRail.setAttribute("aria-pressed", String(railOpen));
+      if (railOpen && lbState) {
+        railPageBtns[lbState.idx]?.scrollIntoView({ block: "nearest" });
+      }
+    };
+    btnRail.addEventListener("click", () => setRailOpen(!railOpen));
+    railBackdrop.addEventListener("click", () => setRailOpen(false));
+    railClose.addEventListener("click", () => setRailOpen(false));
+    railContents.addEventListener("click", () => closeLightbox());
+
+    const railPageBtns = ITEMS.map((item, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "rail-page";
+
+      const thumb = document.createElement("div");
+      thumb.className = "rail-thumb";
+      const img = document.createElement("img");
+      img.loading = "lazy";
+      img.src = imgUrl(item.id, "crop", "after");
+      img.alt = "";
+      thumb.appendChild(img);
+
+      const num = document.createElement("span");
+      num.className = "rail-page-num";
+      num.textContent = String(idx + 1).padStart(2, "0");
+      thumb.appendChild(num);
+      btn.appendChild(thumb);
+
+      const meta = document.createElement("div");
+      meta.className = "rail-page-meta";
+      const title = document.createElement("span");
+      title.className = "rail-title";
+      title.textContent = item.title;
+      meta.appendChild(title);
+      if (item.desc) {
+        const desc = document.createElement("p");
+        desc.className = "rail-desc";
+        desc.textContent = item.desc;
+        meta.appendChild(desc);
+      }
+      btn.appendChild(meta);
+
+      btn.addEventListener("click", () => selectLightboxItem(idx));
+      railPages.appendChild(btn);
+      return btn;
+    });
+
+    function syncSidebarActive(idx) {
+      railPos.textContent = ITEMS.length > 0 ? `${idx + 1} / ${ITEMS.length}` : "0 / 0";
+      railPageBtns.forEach((btn, i) => {
+        const active = i === idx;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-current", active ? "true" : "false");
+      });
+      if (railOpen) {
+        railPageBtns[idx]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    }
+
+    // Table of contents cards (click any to open fullscreen viewer)
+    const pickerGrid = document.getElementById("picker-grid");
+    const btnStart = document.getElementById("btn-start");
+
+    const tocEntries = PICKER.length > 0
+      ? PICKER
+      : ITEMS.map((item, idx) => ({
+          num: String(idx + 1).zfill ? String(idx + 1).zfill(2) : String(idx + 1).padStart(2, "0"),
+          title: item.title,
+          badge: item.pill || "",
+          blurb: item.desc || "",
+          url: item.url || "",
+          urlLabel: item.urlLabel || "",
+          views: [{ id: item.id, label: item.title }],
+        }));
+
+    if (ITEMS.length === 0) {
+      btnStart.hidden = true;
+    } else {
+      btnStart.addEventListener("click", () => openLightbox(0));
+    }
+
+    function formatLinkText(url, label) {
+      if (label) return label;
+      try {
+        const u = new URL(url);
+        return u.hostname + (u.pathname === "/" ? "" : u.pathname);
+      } catch {
+        return url;
+      }
+    }
+
+    for (const entry of tocEntries) {
+      const views = entry.views || [];
+      const firstIdx = views.length > 0 ? (itemIdxById.get(views[0].id) ?? 0) : 0;
+      const singleItem = views.length === 1 ? ITEMS[firstIdx] : null;
+      const entryUrl = entry.url || singleItem?.url || "";
+      const entryUrlLabel = entry.urlLabel || singleItem?.urlLabel || "";
+
+      const card = document.createElement("div");
+      card.className = "picker-card";
+      card.setAttribute("role", "button");
+      card.tabIndex = 0;
+      card.addEventListener("click", e => {
+        if (e.target instanceof HTMLElement && e.target.closest("a, button")) return;
+        openLightbox(firstIdx);
+      });
+      card.addEventListener("keydown", e => {
+        if (e.target !== card) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openLightbox(firstIdx);
+        }
+      });
+
+      const metaRow = document.createElement("div");
+      metaRow.className = "picker-meta";
+      if (entry.num) {
+        const numEl = document.createElement("span");
+        numEl.className = "picker-num";
+        numEl.textContent = entry.num;
+        metaRow.appendChild(numEl);
+      }
+      if (entry.badge) {
+        const badgeEl = document.createElement("span");
+        badgeEl.className = "picker-badge";
+        badgeEl.textContent = entry.badge;
+        metaRow.appendChild(badgeEl);
+      }
+      if (metaRow.childElementCount > 0) card.appendChild(metaRow);
+
+      const titleEl = document.createElement("div");
+      titleEl.className = "picker-title";
+      titleEl.textContent = entry.title;
+      card.appendChild(titleEl);
+
+      if (entry.blurb) {
+        const blurb = document.createElement("p");
+        blurb.className = "picker-blurb";
+        blurb.textContent = entry.blurb;
+        card.appendChild(blurb);
+      }
+
+      if (singleItem && Array.isArray(singleItem.changes) && singleItem.changes.length > 0) {
+        const ul = document.createElement("ul");
+        ul.className = "picker-changes";
+        for (const bullet of singleItem.changes) {
+          const li = document.createElement("li");
+          li.textContent = bullet;
+          ul.appendChild(li);
+        }
+        card.appendChild(ul);
+      }
+
+      if (views.length > 1) {
+        const sub = document.createElement("div");
+        sub.className = "picker-sublinks";
+        for (const v of views) {
+          const vIdx = itemIdxById.get(v.id);
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "picker-sublink";
+          b.textContent = v.label;
+          b.addEventListener("click", e => {
+            e.stopPropagation();
+            if (typeof vIdx === "number") openLightbox(vIdx);
+          });
+          sub.appendChild(b);
+        }
+        card.appendChild(sub);
+      }
+
+      if (entryUrl) {
+        const footer = document.createElement("div");
+        footer.className = "picker-footer";
+        const a = document.createElement("a");
+        a.className = "picker-link";
+        a.href = entryUrl;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.addEventListener("click", e => e.stopPropagation());
+        const span = document.createElement("span");
+        span.textContent = formatLinkText(entryUrl, entryUrlLabel);
+        a.appendChild(span);
+        a.insertAdjacentHTML("beforeend", EXT_LINK_SVG);
+        footer.appendChild(a);
+        card.appendChild(footer);
+      }
+
+      pickerGrid.appendChild(card);
+    }
+
+    // Lockstep zoom/pan state
+    const LB_MIN_ZOOM = 1;
+    const LB_MAX_ZOOM = 5;
+    const lbZoom = { scale: 1, fx: 0.5, fy: 0.5 };
+    const seenSidesById = new Map();
+
+    function measureFrameMetrics(frame) {
+      const boxRect = frame.box.getBoundingClientRect();
+      const baseW = frame.inner.offsetWidth;
+      const baseH = frame.inner.offsetHeight;
+      return { boxRect, baseW, baseH };
+    }
+
+    function computeFrameTransform(frame, scale, fx, fy) {
+      const { boxRect, baseW, baseH } = measureFrameMetrics(frame);
+      if (!baseW || !baseH || !boxRect.width || !boxRect.height || scale <= 1.001) {
+        return { tx: 0, ty: 0, maxPanX: 0, maxPanY: 0, baseW, baseH, boxRect };
+      }
+      const sw = baseW * scale;
+      const sh = baseH * scale;
+      const maxPanX = Math.max(0, (sw - boxRect.width) / 2);
+      const maxPanY = Math.max(0, (sh - boxRect.height) / 2);
+      const rawTx = (0.5 - fx) * sw;
+      const rawTy = (0.5 - fy) * sh;
+      const tx = Math.max(-maxPanX, Math.min(maxPanX, rawTx));
+      const ty = Math.max(-maxPanY, Math.min(maxPanY, rawTy));
+      return { tx, ty, maxPanX, maxPanY, baseW, baseH, boxRect };
+    }
+
+    function activeLbFrame() {
+      if (!lbState) return lbAfter;
+      if (lbState.layout === "sbs") return lbAfter;
+      return lbState.side === "before" ? lbBefore : lbAfter;
+    }
+
+    function applyLightboxZoom() {
+      const { scale, fx, fy } = lbZoom;
+      const ref = activeLbFrame();
+      const refM = computeFrameTransform(ref, scale, fx, fy);
+      if (scale > 1.001 && refM.baseW && refM.baseH) {
+        lbZoom.fx = 0.5 - refM.tx / (refM.baseW * scale);
+        lbZoom.fy = 0.5 - refM.ty / (refM.baseH * scale);
+      }
+
+      for (const frame of [lbBefore, lbAfter]) {
+        if (scale <= 1.001) {
+          frame.inner.style.transform = "";
+          continue;
+        }
+        const m = frame.box.hidden ? refM : computeFrameTransform(frame, scale, lbZoom.fx, lbZoom.fy);
+        frame.inner.style.transform = `translate(${m.tx.toFixed(2)}px, ${m.ty.toFixed(2)}px) scale(${scale.toFixed(4)})`;
+      }
+      lbStage.classList.toggle("is-zoomed", scale > 1.001);
+      lbZoomReset.textContent = `${Math.round(scale * 100)}%`;
+      lbZoomOut.disabled = scale <= LB_MIN_ZOOM + 0.001;
+      lbZoomIn.disabled = scale >= LB_MAX_ZOOM - 0.001;
+    }
+
+    function setLightboxZoom(nextScale, frame = activeLbFrame(), clientX = null, clientY = null) {
+      const clamped = Math.max(LB_MIN_ZOOM, Math.min(LB_MAX_ZOOM, nextScale));
+      if (clamped <= 1.01) {
+        lbZoom.scale = 1;
+        lbZoom.fx = 0.5;
+        lbZoom.fy = 0.5;
+      } else if (clientX !== null && clientY !== null) {
+        const cur = computeFrameTransform(frame, lbZoom.scale, lbZoom.fx, lbZoom.fy);
+        if (cur.baseW && cur.baseH && cur.boxRect.width && cur.boxRect.height) {
+          const dx = clientX - (cur.boxRect.left + cur.boxRect.width / 2);
+          const dy = clientY - (cur.boxRect.top + cur.boxRect.height / 2);
+          const ix = 0.5 + (dx - cur.tx) / (cur.baseW * lbZoom.scale);
+          const iy = 0.5 + (dy - cur.ty) / (cur.baseH * lbZoom.scale);
+          const nextSw = cur.baseW * clamped;
+          const nextSh = cur.baseH * clamped;
+          const nextTx = dx - (ix - 0.5) * nextSw;
+          const nextTy = dy - (iy - 0.5) * nextSh;
+          lbZoom.scale = clamped;
+          lbZoom.fx = 0.5 - nextTx / nextSw;
+          lbZoom.fy = 0.5 - nextTy / nextSh;
+        } else {
+          lbZoom.scale = clamped;
+        }
+      } else {
+        lbZoom.scale = clamped;
+      }
+      applyLightboxZoom();
+    }
+
+    function resetLightboxZoom() {
+      lbZoom.scale = 1;
+      lbZoom.fx = 0.5;
+      lbZoom.fy = 0.5;
+      lbStage.classList.remove("is-dragging");
+      applyLightboxZoom();
+    }
+
+    let lbSuppressClick = false;
+    function attachZoomPan(frame) {
+      const { box } = frame;
+      box.addEventListener("wheel", e => {
+        if (!lbState) return;
+        e.preventDefault();
+        const factor = Math.exp(-e.deltaY * 0.0022);
+        setLightboxZoom(lbZoom.scale * factor, frame, e.clientX, e.clientY);
+      }, { passive: false });
+
+      let drag = null;
+      box.addEventListener("pointerdown", e => {
+        if (!lbState || e.button !== 0 || lbZoom.scale <= 1.001) return;
+        if (e.target === box) return;
+        const m = computeFrameTransform(frame, lbZoom.scale, lbZoom.fx, lbZoom.fy);
+        if (!m.baseW || !m.baseH) return;
+        drag = {
+          id: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          startFx: lbZoom.fx,
+          startFy: lbZoom.fy,
+          sw: m.baseW * lbZoom.scale,
+          sh: m.baseH * lbZoom.scale,
+          moved: false,
+        };
+        box.setPointerCapture(e.pointerId);
+        lbStage.classList.add("is-dragging");
+        e.preventDefault();
+      });
+      box.addEventListener("pointermove", e => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const dx = e.clientX - drag.startX;
+        const dy = e.clientY - drag.startY;
+        if (Math.hypot(dx, dy) > 4) drag.moved = true;
+        lbZoom.fx = drag.startFx - dx / drag.sw;
+        lbZoom.fy = drag.startFy - dy / drag.sh;
+        applyLightboxZoom();
+      });
+      const endDrag = e => {
+        if (!drag || e.pointerId !== drag.id) return;
+        if (drag.moved) {
+          lbSuppressClick = true;
+          setTimeout(() => { lbSuppressClick = false; }, 0);
+        }
+        try { box.releasePointerCapture(e.pointerId); } catch {}
+        drag = null;
+        lbStage.classList.remove("is-dragging");
+      };
+      box.addEventListener("pointerup", endDrag);
+      box.addEventListener("pointercancel", endDrag);
+    }
+    attachZoomPan(lbBefore);
+    attachZoomPan(lbAfter);
+    window.addEventListener("resize", () => { if (lbState) applyLightboxZoom(); }, { passive: true });
+
+    lbZoomIn.addEventListener("click", () => setLightboxZoom(lbZoom.scale * 1.35));
+    lbZoomOut.addEventListener("click", () => setLightboxZoom(lbZoom.scale / 1.35));
+    lbZoomReset.addEventListener("click", resetLightboxZoom);
+
+    const itemHasContext = item => Boolean(item && (item.hasContext ?? item.spotlight));
+
+    function markSideSeen(itemId, side) {
+      let seen = seenSidesById.get(itemId);
+      if (!seen) {
+        seen = { before: false, after: false };
+        seenSidesById.set(itemId, seen);
+      }
+      if (side === "before") seen.before = true;
+      if (side === "after") seen.after = true;
+      return seen;
+    }
+
+    function renderLightbox() {
+      if (!lbState) return;
+      const item = ITEMS[lbState.idx];
+      if (!item) return;
+      lbState.item = item;
+      const hasContext = itemHasContext(item);
+      const framing = hasContext ? lbState.framing : "crop";
+      const { layout, side } = lbState;
+      const isContext = hasContext && framing === "full";
+
+      lbLayoutGroup.layoutSeg.setValue(layout);
+      lbLayoutGroup.sideSeg.setValue(side);
+      setSubCtrlDisabled(lbLayoutGroup.sub, layout !== "flip");
+
+      lbFramingGroup.el.classList.toggle("is-invisible", !hasContext);
+      lbFramingGroup.frameSeg.setValue(isContext ? "full" : "crop");
+      lbFramingGroup.frameSeg.setDisabled(!hasContext);
+      setSubCtrlDisabled(lbFramingGroup.sub, !hasContext || !isContext || !item.spotlight);
+
+      const showNav = ITEMS.length > 1;
+      lbPrevBtn.hidden = !showNav;
+      lbNextBtn.hidden = !showNav;
+      lbPrevBtn.disabled = lbState.idx <= 0;
+      lbNextBtn.disabled = lbState.idx >= ITEMS.length - 1;
+
+      lbStage.className = `lb-stage ${layout}${lbZoom.scale > 1.001 ? " is-zoomed" : ""}`;
+      lbBefore.img.src = imgUrl(item.id, framing, "before");
+      lbBefore.img.alt = `${item.title} (${framing}, before)`;
+      lbAfter.img.src = imgUrl(item.id, framing, "after");
+      lbAfter.img.alt = `${item.title} (${framing}, after)`;
+
+      applySpotlight(lbBefore.ctxBody, item.spotlight?.before, isContext);
+      applySpotlight(lbAfter.ctxBody, item.spotlight?.after, isContext);
+
+      const [btnBefore, btnAfter] = lbLayoutGroup.sideSeg.buttons;
+      if (layout === "sbs") {
+        lbBefore.box.hidden = false;
+        lbAfter.box.hidden = false;
+        markSideSeen(item.id, "before");
+        markSideSeen(item.id, "after");
+        btnBefore.classList.remove("is-unseen");
+        btnAfter.classList.remove("is-unseen");
+      } else {
+        lbBefore.box.hidden = side !== "before";
+        lbAfter.box.hidden = side !== "after";
+        const seen = markSideSeen(item.id, side);
+        btnBefore.classList.toggle("is-unseen", !seen.before);
+        btnAfter.classList.toggle("is-unseen", !seen.after);
+      }
+
+      applyLightboxZoom();
+      syncSidebarActive(lbState.idx);
+
+      const posText = ITEMS.length > 1 ? `${lbState.idx + 1} / ${ITEMS.length}` : "";
+      lbTitle.textContent = item.title;
+      lbTitle.title = item.title;
+      if (item.url) {
+        lbLink.href = item.url;
+        const tipLabel = item.urlLabel ? `Open ${item.urlLabel}` : "Open link";
+        lbLink.dataset.tip = tipLabel;
+        lbLink.setAttribute("aria-label", tipLabel);
+        lbLink.hidden = false;
+      } else {
+        lbLink.removeAttribute("href");
+        lbLink.hidden = true;
+      }
+      lbPos.textContent = posText;
+      lbPos.hidden = !posText;
+      lbCaption.title = posText ? `${item.title} (${posText})` : item.title;
+    }
+
+    function openLightbox(idx) {
+      if (ITEMS.length === 0) return;
+      const safeIdx = Math.max(0, Math.min(ITEMS.length - 1, idx));
+      resetLightboxZoom();
+      lbState = {
+        idx: safeIdx,
+        item: ITEMS[safeIdx],
+        framing: "full",
+        layout: "flip",
+        side: "before",
+      };
+      renderLightbox();
+      lightbox.classList.add("open");
+      document.body.classList.add("viewer-open");
+      try { history.replaceState(null, "", `#${ITEMS[safeIdx].id}`); } catch {}
+    }
+
+    function selectLightboxItem(idx) {
+      if (!lbState) {
+        openLightbox(idx);
+        return;
+      }
+      const safeIdx = Math.max(0, Math.min(ITEMS.length - 1, idx));
+      if (safeIdx === lbState.idx) return;
+      lbState.idx = safeIdx;
+      lbState.side = "before";
+      resetLightboxZoom();
+      renderLightbox();
+      try { history.replaceState(null, "", `#${ITEMS[safeIdx].id}`); } catch {}
+    }
+
+    function closeLightbox() {
+      setRailOpen(false);
+      lightbox.classList.remove("open");
+      document.body.classList.remove("viewer-open");
+      lbState = null;
+      resetLightboxZoom();
+      try { history.replaceState(null, "", location.pathname + location.search); } catch {}
+    }
+
+    function stepItem(delta) {
+      if (!lbState || ITEMS.length <= 1) return;
+      selectLightboxItem(lbState.idx + delta);
+    }
+
+    lbCloseBtn.addEventListener("click", closeLightbox);
+    lbPrevBtn.addEventListener("click", () => stepItem(-1));
+    lbNextBtn.addEventListener("click", () => stepItem(1));
+    lightbox.addEventListener("click", e => {
+      if (lbSuppressClick) return;
+      if (e.target === lightbox || e.target === lbStage || e.target === lbBefore.box || e.target === lbAfter.box) closeLightbox();
+    });
+    lbBefore.img.addEventListener("click", () => {
+      if (lbSuppressClick || lbZoom.scale > 1.001) return;
+      if (lbState && lbState.layout === "flip") { lbState.side = "after"; renderLightbox(); }
+    });
+    lbAfter.img.addEventListener("click", () => {
+      if (lbSuppressClick || lbZoom.scale > 1.001) return;
+      if (lbState && lbState.layout === "flip") { lbState.side = "before"; renderLightbox(); }
+    });
+
+    document.addEventListener("keydown", e => {
+      const target = e.target;
+      if (target instanceof HTMLElement && target.matches("input, textarea, select, [contenteditable]")) return;
+
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "b") {
+        if (lbState) {
+          e.preventDefault();
+          setRailOpen(!railOpen);
+        }
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (!lbState) return;
+
+      if (e.key === "Escape") {
+        e.preventDefault();
+        if (railOpen) setRailOpen(false);
+        else closeLightbox();
+        return;
+      }
+      if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "b") {
+        if (ITEMS.length > 1) {
+          e.preventDefault();
+          stepItem(-1);
+        }
+        return;
+      }
+      if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "n") {
+        if (ITEMS.length > 1) {
+          e.preventDefault();
+          stepItem(1);
+        }
+        return;
+      }
+      if (e.key === "f") {
+        e.preventDefault();
+        if (lbState.layout !== "flip") { lbState.layout = "flip"; renderLightbox(); }
+        return;
+      }
+      if (e.key === "F") {
+        e.preventDefault();
+        if (lbState.layout !== "sbs") { lbState.layout = "sbs"; renderLightbox(); }
+        return;
+      }
+      if (e.key === "c") {
+        e.preventDefault();
+        if (lbState.framing !== "crop") { lbState.framing = "crop"; resetLightboxZoom(); renderLightbox(); }
+        return;
+      }
+      if (e.key === "C") {
+        e.preventDefault();
+        if (itemHasContext(lbState.item) && lbState.framing !== "full") { lbState.framing = "full"; resetLightboxZoom(); renderLightbox(); }
+        return;
+      }
+      if (e.key === " ") {
+        e.preventDefault();
+        if (lbState.layout === "flip") {
+          lbState.side = lbState.side === "before" ? "after" : "before";
+          renderLightbox();
+        }
+        return;
+      }
+      if (e.key === "0") {
+        e.preventDefault();
+        resetLightboxZoom();
+      } else if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        setLightboxZoom(lbZoom.scale * 1.35);
+      } else if (e.key === "-") {
+        e.preventDefault();
+        setLightboxZoom(lbZoom.scale / 1.35);
+      }
+    });
+
+    // Open directly into fullscreen if URL hash matches a comparison ID
+    if (location.hash.length > 1) {
+      const hashIdx = itemIdxById.get(decodeURIComponent(location.hash.slice(1)));
+      if (typeof hashIdx === "number") openLightbox(hashIdx);
+    }
+  </script>
+</body>
+</html>
