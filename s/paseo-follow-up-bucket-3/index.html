@@ -61,8 +61,7 @@
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
       transition: opacity 110ms ease, transform 110ms ease;
     }
-    [data-tip]:hover:not(:disabled)::after,
-    [data-tip]:focus-visible:not(:disabled)::after {
+    [data-tip]:hover:not(:disabled)::after {
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
@@ -70,8 +69,7 @@
       left: 0;
       transform: translateY(-2px);
     }
-    [data-tip-align="left"]:hover:not(:disabled)::after,
-    [data-tip-align="left"]:focus-visible:not(:disabled)::after {
+    [data-tip-align="left"]:hover:not(:disabled)::after {
       transform: translateY(0);
     }
     [data-tip-align="right"]::after {
@@ -79,8 +77,7 @@
       right: 0;
       transform: translateY(-2px);
     }
-    [data-tip-align="right"]:hover:not(:disabled)::after,
-    [data-tip-align="right"]:focus-visible:not(:disabled)::after {
+    [data-tip-align="right"]:hover:not(:disabled)::after {
       transform: translateY(0);
     }
 
@@ -573,6 +570,12 @@
     .seg-btn:hover { color: var(--text); }
     .seg-btn[aria-pressed="true"] { color: var(--text); }
     .seg-btn:disabled { cursor: default; }
+    .seg-btn:focus,
+    .border-toggle-btn:focus,
+    .zoom-btn:focus,
+    .sidebar-toggle-btn:focus,
+    .close-btn:focus,
+    .edge-nav-btn:focus { outline: none; }
     .seg-track.w-layout { width: 196px; }
     .seg-track.w-side { width: 122px; }
     .seg-track.w-frame { width: 204px; }
@@ -1113,6 +1116,7 @@
         }
         btn.setAttribute("aria-pressed", idx === 0 ? "true" : "false");
         btn.addEventListener("click", () => {
+          btn.blur();
           if (!opts.onChange) return;
           if (isTwoState) {
             opts.onChange(options[currentIdx === 0 ? 1 : 0].value);
@@ -1238,7 +1242,10 @@
       borderBtn.dataset.tip = "Toggle spotlight focus border";
       borderBtn.setAttribute("aria-pressed", String(borderOn));
       borderBtn.innerHTML = '<span class="border-toggle-swatch" aria-hidden="true"></span><span>Border</span>';
-      borderBtn.addEventListener("click", () => setBorderOn(!borderOn));
+      borderBtn.addEventListener("click", () => {
+        borderBtn.blur();
+        setBorderOn(!borderOn);
+      });
       borderButtons.push(borderBtn);
       sub.appendChild(borderBtn);
 
